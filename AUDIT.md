@@ -58,3 +58,27 @@ Total de ce lot : **9 problèmes identifiés et corrigés**, pas une estimation 
 - [ ] P2 : finaliser un tutoriel utilisable et un retour de fin de mission, animation de recharge, cohérence des décors et accessibilité ; améliorer carte et gestion des sauvegardes.
 - [ ] P2/P3 : concevoir et produire séparément personnalisation, inventaire/loadouts, véhicules, PNJ, monde dynamique et campagne. Ne pas les annoncer avant intégration et essais réels.
 - [ ] Vérifier Firefox, Safari, iOS/Android, compatibilité installée, FPS/mémoire sur longues sessions et scénarios de navigation/interactions non couverts. Aucun de ces résultats n'est revendiqué ici.
+
+## Lot gameplay prioritaire — état partiel
+
+**Plan de reprise** : (1) tir/pistolet et audio, (2) contrôles simultanés, (3) transitions AFK, (4) matériaux et munitions, (5) véhicules, PNJ et navigation inter-îles, (6) HUD et personnalisation. Les points 4 à 6 ne sont pas réalisés ; ce lot ne constitue pas la mise à jour complète demandée.
+
+- Le son de tir préchargé et décodé démarre dans l'événement de tir accepté. Un son de tir non disponible n'est pas joué en retard ; une erreur de chargement reste signalée dans la console. Les autres effets conservent leur comportement de chargement différé. Ceci ne garantit pas une latence matérielle nulle.
+- L'option persistante « I’m listening to music » coupe toutes les catégories via le bus général, sans modifier leurs réglages individuels.
+- Le pistolet conserve la dernière pose du clip pendant le fondu de retour. Cela évite que le clip soit désactivé avant le fondu ; ce n'est pas une validation artistique des mains ou de toutes les transitions.
+- Tir et sprint tactiles identifient le doigt propriétaire et libèrent leurs captures à la pause ou perte de focus ; le joystick, le regard et les actions restent indépendants. La caméra AFK utilise désormais un balayage borné au lieu d'une rotation continue en terrain dégagé. Ces corrections ne certifient pas toutes les positions et collisions possibles.
+- `public/sw.js` est passé en v23 pour actualiser les ressources de l'application installée ; le stockage de progression n'a pas changé.
+
+**Vérifications exécutées pour ce lot** : `npm test` (32/32), `npm run build` (réussi, avertissement bundle > 500 Ko), `scripts/browser-regressions.mjs` (7/7), `scripts/priority-regressions.mjs` (tir synchrone sur buffer en cache, refus sans doublon, deux tirs au pistolet et fondu idle, joystick/tir/sprint simultanés en événements tactiles CDP, sourdine persistante et réactivation). Deux cycles AFK en Chromium ont aussi vérifié le gel de la position, du regard, de l'état et du rechargement, le mouvement caméra/tête et le retour. Tests navigateur en Chromium logiciel uniquement : aucune mesure de latence acoustique réelle, aucun test sur PC ou mobile physiques, ni validation des 16 scénarios demandés.
+
+**Restant** : impacts différenciés, vraies caisses et réapprovisionnement sauvegardé, véhicules jouables, ennemis et avant-postes, plusieurs îles et bateau, personnalisation et aperçu, refonte complète du HUD, tests sur appareils et tous les scénarios demandés. Les véhicules de décor et les caisses de décor ne sont pas des systèmes jouables. La version v23 a été vérifiée hors ligne sur un aperçu de production en Chromium : démarrage, cinq lieux de la carte, destination et dossier. Installation native et autres navigateurs restent à tester.
+
+## Lot correctif — nouvelles régressions
+
+- **Sauvegarde d'équipement :** des champs de munitions malformés ou hors limites étaient acceptés, puis remplacés/clampés à la reprise. Ils sont désormais signalés comme illisibles sans écraser les données ; les anciens champs optionnels manquants restent acceptés. Tests unitaires et navigateur.
+- **Audio de tir :** `Promise.all` terminait la préparation dès le premier échec alors que d'autres sons chargeaient encore. On attend les autres résultats avec une limite de huit secondes pour éviter un écran de chargement indéfini ; une variante de carabine disponible remplace immédiatement une variante manquante. Si aucun son n'est disponible à temps, le tir reste silencieux plutôt que tardif. Tests unitaires avec échec et chargement bloqué simulés ; pas de mesure acoustique réelle.
+- **Entrées mixtes :** un `mouseup` ou une perte de verrouillage souris pouvait relâcher un tir tactile encore maintenu. Les sources souris et tactile sont suivies séparément ; les tests reproduisent les événements en Chromium et vérifient aussi le tir souris avec verrouillage effectif.
+- **Carte :** un deuxième doigt pouvait interrompre le glissement du premier. La capture appartient désormais au pointeur initial et la perte de capture le libère ; test multitouche CDP.
+- Service worker incrémenté en v24 pour propager le nouveau code. Le test hors ligne de l'aperçu de production a vérifié le lancement, la carte, une destination et le dossier.
+
+Vérifications effectuées : `npm test` 36/36 ; `npm run build` réussi avec avertissement de bundle >500 Ko ; sept tests navigateur existants, tests ciblés de contrôles/carte/sauvegarde, tests prioritaires et deux cycles AFK réussis sous Chromium en rendu logiciel. Un premier test navigateur de sauvegarde était mal isolé : le `pagehide` du jeu écrasait la donnée injectée par le test ; relancé dans un contexte vierge, le scénario passe. Pas de tests sur matériel mobile/PC physique, ni de garantie d'absence d'autres bugs.

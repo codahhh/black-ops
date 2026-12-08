@@ -67,12 +67,13 @@ function openPanel(name) {
       <label>VOLUME AMBIANCE <input id="ambience-volume" type="range" min="0" max="1" step="0.05" value="${settings.ambienceVolume}"></label>
       <label>VOLUME INTERFACE <input id="ui-volume" type="range" min="0" max="1" step="0.05" value="${settings.uiVolume}"></label>
       <label>VOLUME VOIX — AUCUNE VOIX DANS CE PROTOTYPE <input id="voice-volume" type="range" min="0" max="1" step="0.05" value="${settings.voiceVolume}"></label>
+      <label class="check-option"><input id="listening-music" type="checkbox" ${settings.listeningMusic?'checked':''}> I’M LISTENING TO MUSIC — COUPER L’AUDIO DU JEU</label>
       <label>CHAMP DE VISION <input id="fov" type="range" min="55" max="85" step="1" value="${settings.fov}"></label>
       <label class="check-option"><input id="camera-motion" type="checkbox" ${settings.cameraMotion?'checked':''}> MOUVEMENTS DE CAMÉRA</label></div><p id="settings-message" role="status"></p>${guide}`;
     $('#quality').value=settings.quality;$('#render-scale').value=String(settings.renderScale);
     const apply = () => {
       const previousQuality=settings.quality;
-      Object.assign(settings,normalizeSettings({quality:$('#quality').value,renderScale:Number($('#render-scale').value),sensitivity:Number($('#sensitivity').value),volume:Number($('#volume').value),musicVolume:Number($('#music-volume').value),sfxVolume:Number($('#sfx-volume').value),ambienceVolume:Number($('#ambience-volume').value),uiVolume:Number($('#ui-volume').value),voiceVolume:Number($('#voice-volume').value),fov:Number($('#fov').value),cameraMotion:$('#camera-motion').checked}));
+      Object.assign(settings,normalizeSettings({quality:$('#quality').value,renderScale:Number($('#render-scale').value),sensitivity:Number($('#sensitivity').value),volume:Number($('#volume').value),musicVolume:Number($('#music-volume').value),sfxVolume:Number($('#sfx-volume').value),ambienceVolume:Number($('#ambience-volume').value),uiVolume:Number($('#ui-volume').value),voiceVolume:Number($('#voice-volume').value),listeningMusic:$('#listening-music').checked,fov:Number($('#fov').value),cameraMotion:$('#camera-motion').checked}));
       if(game)game.applySettings({rebuild:previousQuality!==settings.quality});else audio.setVolume();
       try { localStorage.setItem('blackops-settings', JSON.stringify(settings)); } catch { $('#settings-message').textContent = 'Enregistrement des paramètres indisponible sur cet appareil.'; }
     };
@@ -101,7 +102,7 @@ async function startGame(save) {
   hide('#menu'); hide('#intro'); show('#game');show('#loading'); screen = 'loading';
   try {
     game = new Game($('#canvas'), settings, save, { objective: updateObjective, prompt: updatePrompt, toast, map: updateMap, hit: showHit, pause: pauseGame }, audio);
-    game.soundscape.resume();updateObjective(game.stage, game.harbourVisited);await game.equipment.ready;hide('#loading');screen='game';game.start();
+    game.soundscape.resume();updateObjective(game.stage, game.harbourVisited);await game.equipment.ready;await audio.prepareShots();hide('#loading');screen='game';game.start();
   } catch (err) { console.error(err);game?.destroy({save:false});game=null;hide('#loading'); hide('#game'); show('#menu'); screen = 'menu';alert('La mission n’a pas pu démarrer. Vérifiez WebGL et les fichiers du jeu, puis réessayez.'); }
 }
 function openBriefing(content,game){

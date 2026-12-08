@@ -123,8 +123,8 @@ export class Cinematic {
       }
     }
     const wave=Math.sin(this.time*.095+.16*Math.sin(this.time*.037));
-    const open=this.arc.negative>=Math.PI-.001 && this.arc.positive>=Math.PI-.001;
-    const sweep=!cameraMotion?0:open?this.time*.085+.5*Math.sin(this.time*.065)+.13*Math.sin(this.time*.21):wave*(wave>=0?this.arc.positive:this.arc.negative);
+    // Ease within a bounded sector even in open terrain; never orbit indefinitely.
+    const sweep=!cameraMotion?0:wave*Math.min(1.35,wave>=0?this.arc.positive:this.arc.negative);
     const angle=this.startAngle+sweep; const dist=4.2-1.4*ease(u<.5?u*2:(1-u)*2);
     const radius=safeDistance(pos,Math.sin(angle),Math.cos(angle),dist,boxes,circles);
     const desired=new THREE.Vector3(pos.x+Math.sin(angle)*radius,Math.max(pos.y+1.55+(cameraMotion?.24*Math.sin(this.time*.11):0),heightAt(pos.x+Math.sin(angle)*radius,pos.z+Math.cos(angle)*radius)+.5),pos.z+Math.cos(angle)*radius);

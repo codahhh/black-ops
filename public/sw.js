@@ -1,4 +1,4 @@
-const CACHE = 'blackops-v22';
+const CACHE = 'blackops-v24';
 self.addEventListener('install', event => {
   event.waitUntil((async () => {
     const cache = await caches.open(CACHE);

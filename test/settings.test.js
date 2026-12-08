@@ -1,3 +1,4 @@
 import test from 'node:test';import assert from 'node:assert/strict';import {normalizeSettings,pixelRatio} from '../src/settings.js';
 test('settings migrate old saves and reject malformed values',()=>{const s=normalizeSettings({quality:'bad',sensitivity:90,volume:-10,cameraMotion:false});assert.equal(s.quality,'medium');assert.equal(s.sensitivity,2);assert.equal(s.volume,0);assert.equal(s.cameraMotion,false);assert.equal(s.renderScale,1);});
 test('render scale reduces the capped resolution',()=>{const s=normalizeSettings({quality:'high',renderScale:.75});assert.equal(pixelRatio(s,2,false),1.3125);assert.equal(pixelRatio(s,3,true),.75);});
+test('external music mute migrates safely and preserves volumes',()=>{let s=normalizeSettings({listeningMusic:true,volume:.7,musicVolume:.4});assert.equal(s.listeningMusic,true);assert.equal(s.volume,.7);assert.equal(s.musicVolume,.4);assert.equal(normalizeSettings({listeningMusic:'true'}).listeningMusic,false);});

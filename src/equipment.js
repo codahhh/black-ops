@@ -29,7 +29,7 @@ export class Equipment {
       const vm=gltf.scene;const rig=new THREE.Group();rig.add(vm);game.camera.add(rig);
       vm.traverse(node=>{if(node.isMesh){node.frustumCulled=false;node.castShadow=false;node.receiveShadow=false;if(node.name==='arms' && node.material?.color)node.material.color.setHex(0x777c6c);}});
       const mixer=new THREE.AnimationMixer(vm);const actions={};
-      for(const clip of gltf.animations){actions[clip.name]=mixer.clipAction(clip);if(['fire','reload','reload_full'].includes(clip.name))actions[clip.name].setLoop(THREE.LoopOnce,1);}
+      for(const clip of gltf.animations){actions[clip.name]=mixer.clipAction(clip);if(['fire','reload','reload_full'].includes(clip.name)){actions[clip.name].setLoop(THREE.LoopOnce,1);actions[clip.name].clampWhenFinished=true;}}
       if(actions.reload)actions.reload.timeScale=actions.reload.getClip().duration/1.4;
       actions.idle?.play();mixer.update(.01);rig.updateMatrixWorld(true);
       const head=vm.getObjectByName('Head_Cam');

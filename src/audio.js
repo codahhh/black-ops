@@ -28,7 +28,7 @@ export class AudioSystem {
   constructor(settings) {
     this.settings=settings;this.scene='menu';this.coast=false;this.missionUntil=0;
     this.extension=document.createElement('audio').canPlayType('audio/ogg; codecs="vorbis"') ? '.ogg' : '.mp3';
-    this.ctx=null;this.tracks=new Map();this.buffers=new Map();this.voices=new Set();this.previous={};this.token=0;this.lastTime=0;
+    this.ctx=null;this.tracks=new Map();this.buffers=new Map();this.decoded=new Map();this.voices=new Set();this.previous={};this.token=0;this.lastTime=0;
     this.unlock= this.unlock.bind(this);
     document.addEventListener('pointerdown',this.unlock,{capture:true});document.addEventListener('keydown',this.unlock,{capture:true});
   }
@@ -53,7 +53,7 @@ export class AudioSystem {
   setVolume() {
     if(!this.ctx)return;const t=this.ctx.currentTime;
     const smooth=(param,value)=>{param.cancelScheduledValues(t);param.setValueAtTime(param.value,t);param.linearRampToValueAtTime(value,t+.04);};
-    smooth(this.master.gain,this.settings.volume);
+    smooth(this.master.gain,this.settings.listeningMusic?0:this.settings.volume);
     for(const [bus,key] of [['music','musicVolume'],['sfx','sfxVolume'],['ambience','ambienceVolume'],['ui','uiVolume'],['voice','voiceVolume']])smooth(this.buses[bus].gain,this.settings[key]);
   }
   setScene(scene){if(this.scene!==scene){this.scene=scene;this.token++;if(scene==='pause'||scene==='menu'||scene==='afk')this.stopEffects();}this.ensureTargets();}
@@ -80,15 +80,39 @@ export class AudioSystem {
   format(path){return this.extension==='.mp3'?path.replace(/\.ogg$/,'.mp3'):path;}
   load(path){
     const decode=filename=>fetch(BASE+filename).then(r=>{if(!r.ok)throw Error(`Audio ${r.status}: ${filename}`);return r.arrayBuffer();}).then(data=>this.ctx.decodeAudioData(data));
-    if(!this.buffers.has(path))this.buffers.set(path,decode(this.format(path)).catch(e=>{if(this.extension==='.ogg')return decode(path.replace(/\.ogg$/,'.mp3'));throw e;}).catch(e=>{this.buffers.delete(path);throw e;}));
+    if(!this.buffers.has(path))this.buffers.set(path,decode(this.format(path)).catch(e=>{if(this.extension==='.ogg')return decode(path.replace(/\.ogg$/,'.mp3'));throw e;}).then(buffer=>{this.decoded.set(path,buffer);return buffer;}).catch(e=>{this.buffers.delete(path);throw e;}));
     return this.buffers.get(path);
   }
-  async play(name,{category='sfx',gain=.35,position=null,rate=1}={}){
+  async prepareShots(maxWaitMs=8000){
+    if(!this.ctx)return;
+    const paths=[...EFFECTS.rifle,...EFFECTS.pistol];
+    let timer;
+    const results=await Promise.race([
+      Promise.allSettled(paths.map(path=>this.load(path))),
+      new Promise(resolve=>{timer=setTimeout(()=>resolve(null),maxWaitMs);}),
+    ]);
+    clearTimeout(timer);
+    if(!results){console.warn('Chargement des sons de tir trop long ; la mission démarre sans attendre.');return;}
+    results.forEach((result,i)=>{if(result.status==='rejected')console.warn('Son de tir indisponible',paths[i],result.reason);});
+  }
+  play(name,{category='sfx',gain=.35,position=null,rate=1}={}){
     if(!this.ctx || this.ctx.state!=='running' || !EFFECTS[name])return;
     const entries=EFFECTS[name];let index=Math.floor(Math.random()*entries.length);if(entries.length>1&&index===this.previous[name])index=(index+1)%entries.length;this.previous[name]=index;
-    const token=this.token,started=performance.now();let buffer;
-    try{buffer=await this.load(entries[index]);}catch(e){console.warn('Son indisponible',e);return;}
-    if(token!==this.token || performance.now()-started>400 || (category==='sfx'&&this.scene!=='game'))return;
+    const path=entries[index],buffer=this.decoded.get(path);
+    // A cached gunshot starts in this same event turn, before raycasts/render work.
+    if(buffer){this.startVoice(buffer,{category,gain,position,rate});return;}
+    // Never play a delayed gunshot for an event that has already happened.
+    if(name==='rifle'||name==='pistol'){
+      this.load(path).catch(e=>console.warn('Son de tir indisponible',e));
+      const fallback=entries.find(candidate=>this.decoded.has(candidate));
+      if(fallback){this.previous[name]=entries.indexOf(fallback);this.startVoice(this.decoded.get(fallback),{category,gain,position,rate});}
+      return;
+    }
+    const token=this.token,started=performance.now();
+    this.load(path).then(value=>{if(token===this.token && performance.now()-started<=400 && (category!=='sfx'||this.scene==='game'))this.startVoice(value,{category,gain,position,rate});}).catch(e=>console.warn('Son indisponible',e));
+  }
+  startVoice(buffer,{category,gain,position,rate}){
+    if(!this.ctx || this.ctx.state!=='running' || (category==='sfx'&&this.scene!=='game'))return;
     if(this.voices.size>=20){const oldest=this.voices.values().next().value;this.voices.delete(oldest);try{oldest.stop();}catch{}}
     const source=this.ctx.createBufferSource(),volume=this.ctx.createGain();source.buffer=buffer;source.playbackRate.value=rate;volume.gain.value=Math.min(1,Math.max(0,gain));source.connect(volume);
     if(position){const p=this.ctx.createPanner();p.panningModel='HRTF';p.distanceModel='inverse';p.refDistance=3;p.maxDistance=100;p.rolloffFactor=1.2;if(p.positionX){p.positionX.value=position.x;p.positionY.value=position.y;p.positionZ.value=position.z;}else p.setPosition(position.x,position.y,position.z);volume.connect(p);p.connect(this.buses[category]);source.onended=()=>{this.voices.delete(source);source.disconnect();volume.disconnect();p.disconnect();};}
