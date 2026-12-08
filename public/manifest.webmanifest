@@ -1,0 +1,23 @@
+{
+  "name": "BLACK OPS — Opération Sillage",
+  "short_name": "BLACK OPS",
+  "description": "Prototype FPS tactique sur une île méditerranéenne",
+  "start_url": "/",
+  "display": "standalone",
+  "background_color": "#111916",
+  "theme_color": "#111916",
+  "icons": [
+    {
+      "src": "/icon-192.png",
+      "sizes": "192x192",
+      "type": "image/png"
+    },
+    {
+      "src": "/icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png"
+    }
+  ],
+  "id": "/",
+  "scope": "/"
+}
